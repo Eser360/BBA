@@ -3,15 +3,15 @@
   "short_name": "Beslenme HUD",
   "description": "Uzun mesafe yol bisikleti sürüşleri için çevrimdışı sıvı, sodyum ve karbonhidrat yönetim asistanı.",
   "lang": "tr",
-  "start_url": "/BBA/",
-  "scope": "/BBA/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0b1117",
   "theme_color": "#0b1117",
   "icons": [
     {
-      "src": "/BBA/icon.svg",
+      "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
