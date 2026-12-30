@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../utils/paths';
 ---
 
 <BaseLayout title="Envanter & Tarifler" activeNav="inventory">
@@ -24,7 +25,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <strong style="font-size:0.94rem;">🎒 Sürüş Envanteri</strong>
           <div id="ride-pack-summary-meta" class="muted" style="font-size:0.82rem;"></div>
         </div>
-        <a href="/" class="btn btn-sm btn-primary">Plana Git →</a>
+        <a href={withBase('/')} class="btn btn-sm btn-primary">Plana Git →</a>
       </div>
     </div>
 

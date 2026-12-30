@@ -1,3 +1,5 @@
+import { withBase } from '../../utils/paths';
+
 let waitingWorker: ServiceWorker | null = null;
 let pendingUpdate = false;
 
@@ -25,7 +27,7 @@ export function registerAppServiceWorker(): void {
 
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('/sw.js')
+      .register(withBase('/sw.js'))
       .then((reg) => {
         if (reg.waiting) {
           handleWaitingWorker(reg.waiting);

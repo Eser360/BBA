@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { withBase } from '../utils/paths';
 
 interface Props {
   title: string;
@@ -18,8 +19,8 @@ const { title, activeNav = 'setup', hudMode = false } = Astro.props;
     <meta name="theme-color" content="#0b1117" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href={withBase('/manifest.webmanifest')} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/icon.svg')} />
     <title>{title} · Beslenme HUD</title>
   </head>
   <body class={hudMode ? 'hud-mode' : ''}>
@@ -29,8 +30,8 @@ const { title, activeNav = 'setup', hudMode = false } = Astro.props;
     </div>
 
     <header class="app-header">
-      <a class="brand" href="/">
-        <img src="/icon.svg" alt="" width="28" height="28" />
+      <a class="brand" href={withBase('/')}>
+        <img src={withBase('/icon.svg')} alt="" width="28" height="28" />
         <span>Akıllı Beslenme HUD</span>
       </a>
       <span id="network-status" class="status-pill online">Çevrimdışı Hazır</span>
@@ -42,19 +43,19 @@ const { title, activeNav = 'setup', hudMode = false } = Astro.props;
 
     {!hudMode && (
       <nav class="bottom-nav" aria-label="Ana gezinme">
-        <a href="/" class={activeNav === 'setup' ? 'active' : ''}>
+        <a href={withBase('/')} class={activeNav === 'setup' ? 'active' : ''}>
           <span class="nav-icon" aria-hidden="true">🧭</span>
           <span>Plan</span>
         </a>
-        <a href="/inventory/" class={activeNav === 'inventory' ? 'active' : ''}>
+        <a href={withBase('/inventory/')} class={activeNav === 'inventory' ? 'active' : ''}>
           <span class="nav-icon" aria-hidden="true">🍌</span>
           <span>Envanter</span>
         </a>
-        <a href="/hud/" class={activeNav === 'hud' ? 'active' : ''}>
+        <a href={withBase('/hud/')} class={activeNav === 'hud' ? 'active' : ''}>
           <span class="nav-icon" aria-hidden="true">⏱️</span>
           <span>HUD</span>
         </a>
-        <a href="/summary/" class={activeNav === 'summary' ? 'active' : ''}>
+        <a href={withBase('/summary/')} class={activeNav === 'summary' ? 'active' : ''}>
           <span class="nav-icon" aria-hidden="true">📊</span>
           <span>Özet</span>
         </a>

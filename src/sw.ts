@@ -1,15 +1,23 @@
 /// <reference lib="webworker" />
 
+declare const __BASE_PATH__: string;
+
 const sw = self as unknown as ServiceWorkerGlobalScope;
+
+const BASE_PATH = typeof __BASE_PATH__ === 'string' ? __BASE_PATH__ : '/';
+const withBase = (path: string): string => {
+  const clean = path.startsWith('/') ? path.slice(1) : path;
+  return `${BASE_PATH}${clean}`;
+};
 
 const CACHE_NAME = 'bisiklet-beslenme-v1';
 const APP_SHELL_URLS = [
-  '/',
-  '/inventory/',
-  '/hud/',
-  '/summary/',
-  '/manifest.webmanifest',
-  '/icon.svg',
+  withBase('/'),
+  withBase('/inventory/'),
+  withBase('/hud/'),
+  withBase('/summary/'),
+  withBase('/manifest.webmanifest'),
+  withBase('/icon.svg'),
 ];
 
 sw.addEventListener('install', (event) => {
@@ -77,7 +85,7 @@ sw.addEventListener('fetch', (event) => {
           if (req.mode === 'navigate') {
             const fallback =
               (await caches.match(req.url, { ignoreSearch: true })) ||
-              (await caches.match('/'));
+              (await caches.match(withBase('/')));
             if (fallback) return fallback;
           }
           return new Response('Çevrimdışı — önbellekte kayıt bulunamadı.', {

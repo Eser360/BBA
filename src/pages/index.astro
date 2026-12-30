@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../utils/paths';
 ---
 
 <BaseLayout title="Sürüş Planlama" activeNav="setup">
@@ -17,7 +18,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <strong>⏱️ Devam eden sürüşünüz var</strong>
           <div class="muted" id="active-ride-meta" style="font-size:0.85rem;"></div>
         </div>
-        <a href="/hud/" class="btn btn-primary btn-sm">HUD'a Dön</a>
+        <a href={withBase('/hud/')} class="btn btn-primary btn-sm">HUD'a Dön</a>
       </div>
     </div>
 
@@ -149,7 +150,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="metric-box" style="gap:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <span class="metric-label">Seçili Sürüş Envanteri</span>
-          <a href="/inventory/" style="font-size:0.78rem; font-weight:700; color:var(--accent-liquid);">+ Envanterden Ekle</a>
+          <a href={withBase('/inventory/')} style="font-size:0.78rem; font-weight:700; color:var(--accent-liquid);">+ Envanterden Ekle</a>
         </div>
         <div id="pkg-pack-list" class="muted" style="font-size:0.86rem; display:flex; flex-direction:column; gap:6px;"></div>
         <div id="pkg-pack-totals" style="font-size:0.82rem; font-weight:700; color:var(--accent-green);"></div>
@@ -195,6 +196,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       removeRidePackItem,
     } from '../services/storage/ridePack.ts';
     import { unlockAudio } from '../services/notifications/audioCue.ts';
+    import { withBase } from '../utils/paths.ts';
 
     const SETUP_DRAFT_KEY = 'setupFormDraftV1';
 
@@ -528,7 +530,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       };
 
       await saveRidePlan(plan);
-      window.location.href = '/hud/';
+      window.location.href = withBase('/hud/');
     });
 
     void init();

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../utils/paths';
 ---
 
 <BaseLayout title="Sürüş Özeti" activeNav="summary">
@@ -11,7 +12,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     <div id="empty-state" class="card hidden">
       <p style="margin:0;">Henüz tamamlanmış sürüş bulunmuyor.</p>
-      <a href="/" class="btn btn-primary">Yeni Sürüş Planla</a>
+      <a href={withBase('/')} class="btn btn-primary">Yeni Sürüş Planla</a>
     </div>
 
     <div id="summary-content" class="hidden" style="display:flex; flex-direction:column; gap:16px;">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { withBase } from '../utils/paths.ts';
 import {
   isLiquidCategory,
   type FuelItem,
@@ -531,7 +532,7 @@ export function HudApp() {
     };
     await saveRidePlan(updatedRide);
     await releaseScreenWakeLock();
-    window.location.href = `/summary/?rideId=${encodeURIComponent(ride.id)}`;
+    window.location.href = withBase(`/summary/?rideId=${encodeURIComponent(ride.id)}`);
   };
 
   if (loading) {
@@ -550,7 +551,7 @@ export function HudApp() {
           <p class="muted" style={{ margin: 0 }}>
             Önce planlama ekranından mesafe, sıcaklık ve matara kapasitenizi girip sürüşü başlatın.
           </p>
-          <a href="/" class="btn btn-primary">Planlama Ekranına Git</a>
+          <a href={withBase('/')} class="btn btn-primary">Planlama Ekranına Git</a>
         </div>
       </div>
     );
@@ -695,7 +696,7 @@ export function HudApp() {
       />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', paddingTop: '4px' }}>
-        <a href="/" class="btn btn-sm">← Plana Dön</a>
+        <a href={withBase('/')} class="btn btn-sm">← Plana Dön</a>
         <button
           type="button"
           class="btn btn-sm btn-danger"
