@@ -1,0 +1,464 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Envanter & Tarifler" activeNav="inventory">
+  <div class="container">
+    <section style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap;">
+      <div>
+        <h1 class="page-title">Envanter ve Tarif Kataloğu</h1>
+        <p class="page-subtitle">
+          İzotonik ve katı gıdaların porsiyon başına kalori, karbonhidrat (CHO), sodyum ve mikro değerlerini düzenleyin.
+        </p>
+      </div>
+      <button id="reset-defaults-btn" class="btn btn-sm" type="button">Varsayılanlara Sıfırla</button>
+    </section>
+
+    <div
+      id="ride-pack-summary"
+      class="card hidden"
+      style="border-color: rgba(34, 197, 94, 0.5); background: #0c2f1b; padding: 12px 14px;"
+    >
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:0.94rem;">🎒 Sürüş Envanteri</strong>
+          <div id="ride-pack-summary-meta" class="muted" style="font-size:0.82rem;"></div>
+        </div>
+        <a href="/" class="btn btn-sm btn-primary">Plana Git →</a>
+      </div>
+    </div>
+
+    <div
+      id="category-tabs"
+      role="tablist"
+      aria-label="Yakıt kategorileri"
+      style="display:flex; gap:8px; overflow-x:auto; padding-bottom:4px;"
+    >
+      <button type="button" class="btn btn-sm btn-primary" role="tab" aria-selected="true" data-tab="homemade_drink">
+        Ev Yapımı İçecekler
+      </button>
+      <button type="button" class="btn btn-sm" role="tab" aria-selected="false" data-tab="natural_food">
+        Doğal Gıdalar
+      </button>
+      <button type="button" class="btn btn-sm" role="tab" aria-selected="false" data-tab="commercial_drink">
+        Hazır İçecekler
+      </button>
+      <button type="button" class="btn btn-sm" role="tab" aria-selected="false" data-tab="commercial_food">
+        Hazır Yiyecekler
+      </button>
+    </div>
+
+    <section id="items-list" style="display:flex; flex-direction:column; gap:12px;"></section>
+
+    <form id="add-item-form" class="card">
+      <h2 class="card-title">Yeni Yakıt / Tarif Ekle</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="newName">Ad</label>
+          <input id="newName" type="text" placeholder="Örn: Pestil Rulo" required />
+        </div>
+        <div class="field">
+          <label for="newCategory">Kategori</label>
+          <select id="newCategory">
+            <option value="homemade_drink">Ev Yapımı İçecekler</option>
+            <option value="natural_food" selected>Doğal Gıdalar</option>
+            <option value="commercial_drink">Hazır İçecekler</option>
+            <option value="commercial_food">Hazır Yiyecekler</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="newUnit">Porsiyon Açıklaması</label>
+          <input id="newUnit" type="text" placeholder="Örn: 1 adet (50 g) veya 650 ml" required />
+        </div>
+        <div class="field">
+          <label for="newCalories">Kalori (kcal)</label>
+          <input id="newCalories" type="number" min="0" step="1" value="110" />
+        </div>
+        <div class="field">
+          <label for="newCho">Karbonhidrat (g)</label>
+          <input id="newCho" type="number" min="0" step="1" value="25" required />
+        </div>
+        <div class="field">
+          <label for="newSodium">Sodyum (mg)</label>
+          <input id="newSodium" type="number" min="0" step="5" value="20" required />
+        </div>
+        <div class="field">
+          <label for="newPotassium">Potasyum (mg)</label>
+          <input id="newPotassium" type="number" min="0" step="5" value="0" />
+        </div>
+        <div class="field">
+          <label for="newCaffeine">Kafein (mg)</label>
+          <input id="newCaffeine" type="number" min="0" step="5" value="0" />
+        </div>
+        <div class="field">
+          <label for="newProtein">Protein (g)</label>
+          <input id="newProtein" type="number" min="0" step="0.5" value="0" />
+        </div>
+        <div class="field">
+          <label for="newFat">Yağ (g)</label>
+          <input id="newFat" type="number" min="0" step="0.5" value="0" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="newVolume">Hacim (ml — içecekler için)</label>
+        <input id="newVolume" type="number" min="0" step="50" value="650" />
+      </div>
+      <div class="field">
+        <label for="newRecipe">Tarif / Kullanım Notu (opsiyonel)</label>
+        <input id="newRecipe" type="text" placeholder="Hazırlık veya tüketim önerisi..." />
+      </div>
+      <button type="submit" class="btn btn-primary">+ Kataloğa Ekle</button>
+    </form>
+  </div>
+
+  <script>
+    import {
+      isLiquidCategory,
+      type FuelCategory,
+      type FuelItem,
+    } from '../domain/types.ts';
+    import {
+      FUEL_CATEGORY_LABELS,
+      DEFAULT_FUEL_CATALOG,
+      mapFuelCategoryGroup,
+    } from '../data/fuelCatalog.ts';
+    import {
+      deleteFuelItem,
+      getAllFuelItems,
+      getCachedFuelItemsSync,
+      resetFuelItemsToDefault,
+      saveFuelItem,
+    } from '../services/storage/db.ts';
+    import {
+      addOrUpdateRidePackItem,
+      getRidePackEntries,
+      removeRidePackItem,
+      type RidePackEntry,
+    } from '../services/storage/ridePack.ts';
+
+    type TabKey = 'homemade_drink' | 'natural_food' | 'commercial_drink' | 'commercial_food';
+
+    const QTY_STORAGE_KEY = 'fuelSolidQuantitiesV1';
+    let activeTab: TabKey = 'homemade_drink';
+    let currentItems: FuelItem[] = getCachedFuelItemsSync() ?? [...DEFAULT_FUEL_CATALOG];
+    let solidQuantities: Record<string, number> = loadQuantities();
+    let ridePackEntries: RidePackEntry[] = getRidePackEntries();
+
+    const listEl = document.getElementById('items-list') as HTMLElement;
+    const formEl = document.getElementById('add-item-form') as HTMLFormElement;
+    const resetBtn = document.getElementById('reset-defaults-btn') as HTMLButtonElement;
+    const tabsEl = document.getElementById('category-tabs') as HTMLElement;
+    const packSummaryEl = document.getElementById('ride-pack-summary') as HTMLElement;
+    const packSummaryMetaEl = document.getElementById('ride-pack-summary-meta') as HTMLElement;
+
+    function renderPackSummary() {
+      if (ridePackEntries.length === 0) {
+        packSummaryEl.classList.add('hidden');
+        return;
+      }
+      let totalKcal = 0;
+      let totalCho = 0;
+      let totalNa = 0;
+      for (const entry of ridePackEntries) {
+        const item = currentItems.find((x) => x.id === entry.itemId);
+        if (!item) continue;
+        totalKcal += estimateCalories(item) * entry.quantity;
+        totalCho += item.choGrams * entry.quantity;
+        totalNa += item.sodiumMg * entry.quantity;
+      }
+      packSummaryEl.classList.remove('hidden');
+      packSummaryMetaEl.textContent = `${ridePackEntries.length} çeşit · ${Math.round(totalKcal)} kcal · ${Math.round(totalCho)} g CHO · ${Math.round(totalNa)} mg Na`;
+    }
+
+    function loadQuantities(): Record<string, number> {
+      try {
+        const raw = localStorage.getItem(QTY_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveQuantities(): void {
+      try {
+        localStorage.setItem(QTY_STORAGE_KEY, JSON.stringify(solidQuantities));
+      } catch {
+        // private mode
+      }
+    }
+
+    function getQty(id: string): number {
+      const q = solidQuantities[id];
+      return Number.isFinite(q) && q >= 1 ? Math.round(q) : 1;
+    }
+
+    function estimateCalories(item: FuelItem): number {
+      if (item.calories !== undefined && item.calories > 0) return Math.round(item.calories);
+      return Math.round(
+        item.choGrams * 4 +
+          (item.proteinGrams ?? 0) * 4 +
+          (item.fatGrams ?? 0) * 9
+      );
+    }
+
+    function formatSummaryLine(item: FuelItem, qty: number): string {
+      const kcal = estimateCalories(item) * qty;
+      const cho = Math.round(item.choGrams * qty);
+      const na = Math.round(item.sodiumMg * qty);
+      return qty > 1
+        ? `${kcal} kcal · ${cho} g CHO · ${na} mg Na (${qty} adet toplam)`
+        : `${kcal} kcal · ${cho} g CHO · ${na} mg Na`;
+    }
+
+    function formatMicroExtras(item: FuelItem, qty: number): string {
+      return [
+        item.potassiumMg ? `K: ${Math.round(item.potassiumMg * qty)} mg` : '',
+        item.proteinGrams ? `P: ${Math.round(item.proteinGrams * qty * 10) / 10} g` : '',
+        item.fatGrams ? `Y: ${Math.round(item.fatGrams * qty * 10) / 10} g` : '',
+        item.caffeineMg ? `☕ ${Math.round(item.caffeineMg * qty)} mg kafein` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
+
+    function updateTabButtons() {
+      tabsEl.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
+        const key = btn.getAttribute('data-tab') as TabKey;
+        const selected = key === activeTab;
+        btn.classList.toggle('btn-primary', selected);
+        btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+      });
+    }
+
+    function renderItems(items: FuelItem[]) {
+      renderPackSummary();
+      const filtered = items.filter((item) => mapFuelCategoryGroup(item.category) === activeTab);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="card"><span class="muted">Bu kategoride henüz kayıt yok. Aşağıdaki formdan yeni öğe ekleyebilirsiniz.</span></div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((item) => {
+          const kcal = estimateCalories(item);
+          const groupKey = mapFuelCategoryGroup(item.category);
+          const isLiquid = isLiquidCategory(item.category);
+          const packedEntry = ridePackEntries.find((e) => e.itemId === item.id);
+          const qty = getQty(item.id);
+          const microExtras = formatMicroExtras(item, qty);
+
+          return `
+          <article class="card" data-id="${item.id}" style="${packedEntry ? 'border-color: rgba(34, 197, 94, 0.55);' : ''}">
+            <div class="card-title">
+              <span>${item.name}</span>
+              <span class="badge">${FUEL_CATEGORY_LABELS[groupKey]}</span>
+            </div>
+            <div data-role="summary" style="font-weight:700; font-size:0.94rem; color: var(--accent-liquid);">
+              ${formatSummaryLine(item, qty)}
+            </div>
+            <div class="muted" style="font-size:0.84rem;" data-role="extras">
+              ${item.unitLabel}${microExtras ? ' · ' + microExtras : ''}
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:8px 10px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:0.82rem; font-weight:700; color:var(--text-muted);">Adet:</span>
+                <button type="button" class="btn btn-sm" data-action="qty-dec" style="min-height:34px; min-width:36px; padding:0;">−</button>
+                <input type="number" min="1" max="20" step="1" data-field="quantity" value="${qty}" style="width:58px; min-height:34px; padding:4px 6px; text-align:center; background:var(--surface); border:1px solid var(--border); border-radius:8px; font-weight:700;" />
+                <button type="button" class="btn btn-sm" data-action="qty-inc" style="min-height:34px; min-width:36px; padding:0;">+</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <button type="button" class="btn btn-sm ${packedEntry ? 'btn-primary' : 'btn-liquid'}" data-action="pack-add">
+                  ${packedEntry ? `✓ Envanterde (×${packedEntry.quantity})` : '+ Envantere Ekle'}
+                </button>
+                ${
+                  packedEntry
+                    ? `<button type="button" class="btn btn-sm btn-danger" data-action="pack-remove" title="Sürüş envanterinden çıkar" style="min-height:34px; padding:4px 10px;">×</button>`
+                    : ''
+                }
+              </div>
+            </div>
+            ${
+              item.recipeNote || item.notes
+                ? `<div class="muted" style="font-size:0.82rem;">📝 ${item.recipeNote ?? item.notes}</div>`
+                : ''
+            }
+            <details>
+              <summary style="cursor:pointer; font-size:0.84rem; font-weight:600; color:var(--text-muted);">Birim değerleri düzenle</summary>
+              <div class="grid-3" style="margin-top:10px;">
+                <div class="field">
+                  <label>Kalori (kcal)</label>
+                  <input type="number" min="0" step="1" data-field="calories" value="${kcal}" />
+                </div>
+                <div class="field">
+                  <label>CHO (g)</label>
+                  <input type="number" min="0" step="1" data-field="choGrams" value="${item.choGrams}" />
+                </div>
+                <div class="field">
+                  <label>Sodyum (mg)</label>
+                  <input type="number" min="0" step="1" data-field="sodiumMg" value="${item.sodiumMg}" />
+                </div>
+                <div class="field">
+                  <label>Potasyum (mg)</label>
+                  <input type="number" min="0" step="5" data-field="potassiumMg" value="${item.potassiumMg ?? 0}" />
+                </div>
+                <div class="field">
+                  <label>Kafein (mg)</label>
+                  <input type="number" min="0" step="5" data-field="caffeineMg" value="${item.caffeineMg ?? 0}" />
+                </div>
+                <div class="field">
+                  <label>${isLiquid ? 'Hacim (ml)' : 'Gram (g)'}</label>
+                  <input type="number" min="0" step="5" data-field="${isLiquid ? 'volumeMl' : 'servingGrams'}" value="${isLiquid ? (item.volumeMl ?? 650) : (item.servingGrams ?? 40)}" />
+                </div>
+              </div>
+              <div class="field" style="margin-top:8px;">
+                <label>Tarif / Not</label>
+                <input type="text" data-field="recipeNote" value="${(item.recipeNote ?? item.notes ?? '').replace(/"/g, '&quot;')}" />
+              </div>
+              <div style="display:flex; justify-content:space-between; gap:8px; margin-top:10px;">
+                <button type="button" class="btn btn-sm btn-primary" data-action="save">Kaydet</button>
+                <button type="button" class="btn btn-sm btn-danger" data-action="delete">Sil</button>
+              </div>
+            </details>
+          </article>
+        `;
+        })
+        .join('');
+
+      listEl.querySelectorAll('article[data-id]').forEach((card) => {
+        const id = card.getAttribute('data-id')!;
+        const item = currentItems.find((x) => x.id === id);
+        if (!item) return;
+
+        const updateCardMultiplied = (nextQty: number) => {
+          const safeQty = Math.max(1, Math.min(20, Math.round(nextQty) || 1));
+          solidQuantities[id] = safeQty;
+          saveQuantities();
+
+          const qtyInput = card.querySelector('[data-field="quantity"]') as HTMLInputElement | null;
+          if (qtyInput && Number(qtyInput.value) !== safeQty) {
+            qtyInput.value = String(safeQty);
+          }
+          const summaryEl = card.querySelector('[data-role="summary"]') as HTMLElement | null;
+          if (summaryEl) summaryEl.textContent = formatSummaryLine(item, safeQty);
+
+          const extrasEl = card.querySelector('[data-role="extras"]') as HTMLElement | null;
+          if (extrasEl) {
+            const extras = formatMicroExtras(item, safeQty);
+            extrasEl.textContent = `${item.unitLabel}${extras ? ' · ' + extras : ''}`;
+          }
+        };
+
+        card.querySelector('[data-action="qty-dec"]')?.addEventListener('click', () => {
+          updateCardMultiplied(getQty(id) - 1);
+        });
+        card.querySelector('[data-action="qty-inc"]')?.addEventListener('click', () => {
+          updateCardMultiplied(getQty(id) + 1);
+        });
+        card.querySelector('[data-field="quantity"]')?.addEventListener('input', (e) => {
+          updateCardMultiplied(Number((e.target as HTMLInputElement).value));
+        });
+
+        card.querySelector('[data-action="pack-add"]')?.addEventListener('click', () => {
+          const qty = getQty(id);
+          ridePackEntries = addOrUpdateRidePackItem(id, qty);
+          renderItems(currentItems);
+        });
+
+        card.querySelector('[data-action="pack-remove"]')?.addEventListener('click', () => {
+          ridePackEntries = removeRidePackItem(id);
+          renderItems(currentItems);
+        });
+
+        card.querySelector('[data-action="save"]')?.addEventListener('click', async () => {
+          const calInput = card.querySelector('[data-field="calories"]') as HTMLInputElement;
+          const choInput = card.querySelector('[data-field="choGrams"]') as HTMLInputElement;
+          const sodInput = card.querySelector('[data-field="sodiumMg"]') as HTMLInputElement;
+          const potInput = card.querySelector('[data-field="potassiumMg"]') as HTMLInputElement;
+          const cafInput = card.querySelector('[data-field="caffeineMg"]') as HTMLInputElement;
+          const recInput = card.querySelector('[data-field="recipeNote"]') as HTMLInputElement;
+          const volInput = card.querySelector('[data-field="volumeMl"]') as HTMLInputElement | null;
+          const srvInput = card.querySelector('[data-field="servingGrams"]') as HTMLInputElement | null;
+
+          const updated: FuelItem = {
+            ...item,
+            calories: Number(calInput.value) || 0,
+            choGrams: Number(choInput.value) || 0,
+            sodiumMg: Number(sodInput.value) || 0,
+            potassiumMg: Number(potInput.value) || 0,
+            caffeineMg: Number(cafInput.value) || 0,
+            recipeNote: recInput.value.trim() || undefined,
+            ...(volInput ? { volumeMl: Number(volInput.value) || 650 } : {}),
+            ...(srvInput ? { servingGrams: Number(srvInput.value) || 40 } : {}),
+          };
+          await saveFuelItem(updated);
+          const idx = currentItems.findIndex((x) => x.id === id);
+          if (idx >= 0) currentItems[idx] = updated;
+          const btn = card.querySelector('[data-action="save"]') as HTMLButtonElement;
+          btn.textContent = '✓ Kaydedildi';
+          setTimeout(() => (btn.textContent = 'Kaydet'), 1200);
+          renderItems(currentItems);
+        });
+
+        card.querySelector('[data-action="delete"]')?.addEventListener('click', async () => {
+          await deleteFuelItem(id);
+          currentItems = currentItems.filter((x) => x.id !== id);
+          renderItems(currentItems);
+        });
+      });
+    }
+
+    tabsEl.addEventListener('click', (e) => {
+      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
+      if (!target) return;
+      activeTab = target.getAttribute('data-tab') as TabKey;
+      updateTabButtons();
+      renderItems(currentItems);
+    });
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cat = (document.getElementById('newCategory') as HTMLSelectElement).value as FuelCategory;
+      const item: FuelItem = {
+        id: `fuel-${Date.now()}`,
+        name: (document.getElementById('newName') as HTMLInputElement).value.trim(),
+        category: cat,
+        unitLabel: (document.getElementById('newUnit') as HTMLInputElement).value.trim(),
+        calories: Number((document.getElementById('newCalories') as HTMLInputElement).value) || 0,
+        choGrams: Number((document.getElementById('newCho') as HTMLInputElement).value) || 0,
+        sodiumMg: Number((document.getElementById('newSodium') as HTMLInputElement).value) || 0,
+        potassiumMg: Number((document.getElementById('newPotassium') as HTMLInputElement).value) || 0,
+        proteinGrams: Number((document.getElementById('newProtein') as HTMLInputElement).value) || 0,
+        fatGrams: Number((document.getElementById('newFat') as HTMLInputElement).value) || 0,
+        caffeineMg: Number((document.getElementById('newCaffeine') as HTMLInputElement).value) || 0,
+        volumeMl: isLiquidCategory(cat)
+          ? Number((document.getElementById('newVolume') as HTMLInputElement).value) || 650
+          : undefined,
+        recipeNote: (document.getElementById('newRecipe') as HTMLInputElement).value.trim() || undefined,
+      };
+      await saveFuelItem(item);
+      currentItems.push(item);
+      activeTab = mapFuelCategoryGroup(cat);
+      updateTabButtons();
+      formEl.reset();
+      renderItems(currentItems);
+    });
+
+    resetBtn.addEventListener('click', async () => {
+      currentItems = await resetFuelItemsToDefault();
+      solidQuantities = {};
+      saveQuantities();
+      renderItems(currentItems);
+    });
+
+    // 1) İlk karede anında önbellek / varsayılan veriyi çiz (sıfır bekleme)
+    updateTabButtons();
+    renderItems(currentItems);
+
+    // 2) Arka planda IndexedDB ile senkronize et
+    void getAllFuelItems().then((dbItems) => {
+      currentItems = dbItems;
+      renderItems(currentItems);
+    });
+  </script>
+</BaseLayout>

@@ -1,0 +1,113 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  activeNav?: 'setup' | 'inventory' | 'hud' | 'summary';
+  hudMode?: boolean;
+}
+
+const { title, activeNav = 'setup', hudMode = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1117" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>{title} · Beslenme HUD</title>
+  </head>
+  <body class={hudMode ? 'hud-mode' : ''}>
+    <div id="sw-update-banner" class="sw-update-banner hidden" role="status" aria-live="polite">
+      <span id="sw-update-text">Yeni sürüm hazır. Sürüşünüzü etkilemeden güncellenebilir.</span>
+      <button id="sw-update-apply" class="btn btn-sm btn-primary" type="button">Güncelle</button>
+    </div>
+
+    <header class="app-header">
+      <a class="brand" href="/">
+        <img src="/icon.svg" alt="" width="28" height="28" />
+        <span>Akıllı Beslenme HUD</span>
+      </a>
+      <span id="network-status" class="status-pill online">Çevrimdışı Hazır</span>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    {!hudMode && (
+      <nav class="bottom-nav" aria-label="Ana gezinme">
+        <a href="/" class={activeNav === 'setup' ? 'active' : ''}>
+          <span class="nav-icon" aria-hidden="true">🧭</span>
+          <span>Plan</span>
+        </a>
+        <a href="/inventory/" class={activeNav === 'inventory' ? 'active' : ''}>
+          <span class="nav-icon" aria-hidden="true">🍌</span>
+          <span>Envanter</span>
+        </a>
+        <a href="/hud/" class={activeNav === 'hud' ? 'active' : ''}>
+          <span class="nav-icon" aria-hidden="true">⏱️</span>
+          <span>HUD</span>
+        </a>
+        <a href="/summary/" class={activeNav === 'summary' ? 'active' : ''}>
+          <span class="nav-icon" aria-hidden="true">📊</span>
+          <span>Özet</span>
+        </a>
+      </nav>
+    )}
+
+    <script>
+      import {
+        applyPendingSwUpdate,
+        isRideCurrentlyActive,
+        registerAppServiceWorker,
+      } from '../services/pwa/registerSW.ts';
+
+      registerAppServiceWorker();
+
+      const netBadge = document.getElementById('network-status');
+      const syncNetwork = () => {
+        if (!netBadge) return;
+        if (navigator.onLine) {
+          netBadge.textContent = 'Çevrimiçi · Önbellekli';
+          netBadge.className = 'status-pill online';
+        } else {
+          netBadge.textContent = 'Çevrimdışı Mod';
+          netBadge.className = 'status-pill offline';
+        }
+      };
+      syncNetwork();
+      window.addEventListener('online', syncNetwork);
+      window.addEventListener('offline', syncNetwork);
+
+      const banner = document.getElementById('sw-update-banner');
+      const text = document.getElementById('sw-update-text');
+      const applyBtn = document.getElementById('sw-update-apply');
+
+      window.addEventListener('pwa-update-available', () => {
+        if (!banner || !text || !applyBtn) return;
+        banner.classList.remove('hidden');
+        if (isRideCurrentlyActive()) {
+          text.textContent = 'Yeni sürüm indirildi. Aktif sürüş bitene kadar yenilenmeyecek.';
+          applyBtn.textContent = 'Sürüş Sonu Uygula';
+        } else {
+          text.textContent = 'Yeni sürüm hazır.';
+          applyBtn.textContent = 'Şimdi Güncelle';
+        }
+      });
+
+      applyBtn?.addEventListener('click', () => {
+        if (isRideCurrentlyActive()) {
+          alert('Aktif sürüş sürerken arayüz yenilenmez. Sürüşü bitirdikten sonra güncelleyebilirsiniz.');
+          return;
+        }
+        applyPendingSwUpdate();
+      });
+    </script>
+  </body>
+</html>

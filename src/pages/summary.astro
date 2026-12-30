@@ -1,0 +1,276 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Sürüş Özeti" activeNav="summary">
+  <div class="container">
+    <section>
+      <h1 class="page-title">Sürüş Sonu Özet</h1>
+      <p class="page-subtitle">Hedef vs. gerçekleşen performans, tek soruluk kalibrasyon ve veri dışa/içe aktarım.</p>
+    </section>
+
+    <div id="empty-state" class="card hidden">
+      <p style="margin:0;">Henüz tamamlanmış sürüş bulunmuyor.</p>
+      <a href="/" class="btn btn-primary">Yeni Sürüş Planla</a>
+    </div>
+
+    <div id="summary-content" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+      <section class="card">
+        <div class="card-title">
+          <span id="sum-title">Sürüş</span>
+          <span id="sum-meta" class="badge"></span>
+        </div>
+
+        <div class="grid-3">
+          <div class="metric-box">
+            <span class="metric-label">Sıvı</span>
+            <span class="metric-value" id="sum-fluid-pct" style="color:#38bdf8;">—</span>
+            <span class="metric-sub" id="sum-fluid-val">—</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Karbonhidrat</span>
+            <span class="metric-value" id="sum-cho-pct" style="color:#f59e0b;">—</span>
+            <span class="metric-sub" id="sum-cho-val">—</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Sodyum</span>
+            <span class="metric-value" id="sum-sod-pct" style="color:#22c55e;">—</span>
+            <span class="metric-sub" id="sum-sod-val">—</span>
+          </div>
+        </div>
+
+        <div id="sum-stats" class="muted" style="font-size:0.9rem;"></div>
+        <div id="sum-telemetry" class="muted" style="font-size:0.86rem;"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Tek Soruluk Kalibrasyon</h2>
+        <p class="muted" style="margin:0; font-size:0.9rem;">
+          Sıvı miktarı nasıldı? Bir sonraki benzer sıcaklıktaki sürüşte katsayı otomatik %5–10 ayarlanır.
+        </p>
+        <div class="grid-3">
+          <button type="button" class="btn btn-solid" data-cal="low">Az kaldı (+%8)</button>
+          <button type="button" class="btn btn-primary" data-cal="ok">Tam yetti</button>
+          <button type="button" class="btn btn-liquid" data-cal="high">Fazla geldi (-%7)</button>
+        </div>
+        <div id="cal-status" class="muted" style="font-size:0.85rem;"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Özet Kartı ve Veri Yönetimi</h2>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button id="copy-md-btn" type="button" class="btn btn-primary">📋 Markdown Özet Kopyala</button>
+          <button id="export-json-btn" type="button" class="btn">JSON Dışa Aktar</button>
+          <button id="export-csv-btn" type="button" class="btn">CSV Dışa Aktar</button>
+        </div>
+        <div class="field" style="margin-top:6px;">
+          <label for="import-file">JSON / CSV Yedek İçe Aktar</label>
+          <input id="import-file" type="file" accept=".json,.csv,application/json,text/csv" />
+        </div>
+        <div id="action-status" class="muted" style="font-size:0.85rem;"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Kayıt Geçmişi</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dk</th>
+                <th>Tip</th>
+                <th>Detay</th>
+                <th>Değer</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    import type { AppExportBundle, CalibrationFeedback, IntakeLog, RidePlan } from '../domain/types.ts';
+    import { applyCalibrationFeedback } from '../domain/nutritionEngine.ts';
+    import {
+      exportAllData,
+      getAllRidePlans,
+      getCalibrationState,
+      getLogsForRide,
+      getRidePlan,
+      importAllData,
+      saveCalibrationState,
+      saveIntakeLog,
+      saveRidePlan,
+    } from '../services/storage/db.ts';
+    import {
+      buildIntakeLogsCsv,
+      buildJsonExport,
+      buildRideSummaryMarkdown,
+      computeRideTotals,
+      downloadTextFile,
+      parseCsvLogs,
+    } from '../services/storage/export.ts';
+
+    let currentRide: RidePlan | null = null;
+    let currentLogs: IntakeLog[] = [];
+
+    const emptyState = document.getElementById('empty-state') as HTMLElement;
+    const summaryContent = document.getElementById('summary-content') as HTMLElement;
+    const actionStatus = document.getElementById('action-status') as HTMLElement;
+    const calStatus = document.getElementById('cal-status') as HTMLElement;
+
+    async function load() {
+      const params = new URLSearchParams(window.location.search);
+      const rideId = params.get('rideId');
+      if (rideId) {
+        currentRide = (await getRidePlan(rideId)) ?? null;
+      } else {
+        const all = await getAllRidePlans();
+        currentRide = all.find((r) => r.status === 'completed') ?? all[0] ?? null;
+      }
+
+      if (!currentRide) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      currentLogs = await getLogsForRide(currentRide.id);
+      summaryContent.classList.remove('hidden');
+      render();
+    }
+
+    function render() {
+      if (!currentRide) return;
+      const t = computeRideTotals(currentRide, currentLogs);
+
+      (document.getElementById('sum-title') as HTMLElement).textContent =
+        currentRide.input.title || 'Uzun Yol Sürüşü';
+      (document.getElementById('sum-meta') as HTMLElement).textContent =
+        `${currentRide.input.distanceKm} km · ${currentRide.input.temperatureC}°C`;
+
+      (document.getElementById('sum-fluid-pct') as HTMLElement).textContent = `%${t.fluidPct}`;
+      (document.getElementById('sum-fluid-val') as HTMLElement).textContent =
+        `${t.fluidMl} / ${currentRide.targets.totalFluidMl} ml`;
+
+      (document.getElementById('sum-cho-pct') as HTMLElement).textContent = `%${t.choPct}`;
+      (document.getElementById('sum-cho-val') as HTMLElement).textContent =
+        `${t.choGrams} / ${currentRide.targets.totalChoGrams} g`;
+
+      (document.getElementById('sum-sod-pct') as HTMLElement).textContent = `%${t.sodiumPct}`;
+      (document.getElementById('sum-sod-val') as HTMLElement).textContent =
+        `${t.sodiumMg} / ${currentRide.targets.totalSodiumMg} mg`;
+
+      (document.getElementById('sum-stats') as HTMLElement).textContent =
+        `${t.liquidCount} sıvı · ${t.solidCount} katı · ${t.refillCount} matara dolumu · ${t.missedCount} kaçırılan alım · ${t.snoozeCount} erteleme`;
+
+      const gpsSec = currentRide.gpsActiveSeconds ?? 0;
+      const fbSec = currentRide.fallbackSeconds ?? 0;
+      const totalSec = gpsSec + fbSec;
+      const gpsRatio = totalSec > 0 ? Math.round((gpsSec / totalSec) * 100) : 0;
+      const actualDist =
+        currentRide.gpsDistanceKm && currentRide.gpsDistanceKm > 0
+          ? `${currentRide.gpsDistanceKm.toFixed(1)} km (GPS)`
+          : `${currentRide.input.distanceKm} km (tahmini/planlanan)`;
+      const avgSpeed =
+        currentRide.avgSpeedActualKmh && currentRide.avgSpeedActualKmh > 0
+          ? `${currentRide.avgSpeedActualKmh.toFixed(1)} km/s`
+          : `${currentRide.input.avgSpeedKmh} km/s`;
+      (document.getElementById('sum-telemetry') as HTMLElement).textContent =
+        `Mesafe: ${actualDist} · Ort. Hız: ${avgSpeed} · Mod: ${currentRide.trackingMode ?? 'timer'}${totalSec > 0 ? ` · GPS %${gpsRatio} / Fallback %${100 - gpsRatio}` : ''}`;
+
+      if (currentRide.calibrationFeedback) {
+        const label =
+          currentRide.calibrationFeedback === 'low' || currentRide.calibrationFeedback === 'under'
+            ? 'Az kaldı (+%8 uygulandı)'
+            : currentRide.calibrationFeedback === 'high' || currentRide.calibrationFeedback === 'over'
+              ? 'Fazla geldi (-%7 uygulandı)'
+              : 'Tam yetti (katsayı korundu)';
+        calStatus.textContent = `Seçilen geri bildirim: ${label}`;
+      }
+
+      const tbody = document.getElementById('logs-tbody') as HTMLElement;
+      tbody.innerHTML = currentLogs
+        .filter((l) => !l.undone)
+        .map(
+          (l) => `
+          <tr>
+            <td>${l.elapsedMinutes}</td>
+            <td>${l.type}</td>
+            <td>${l.label}</td>
+            <td>${l.fluidMl ? l.fluidMl + ' ml' : l.choGrams ? l.choGrams + ' g CHO' : '—'}</td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    document.querySelectorAll('[data-cal]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!currentRide) return;
+        const feedback = btn.getAttribute('data-cal') as CalibrationFeedback;
+        const currentCal = await getCalibrationState();
+        const updatedCal = applyCalibrationFeedback(
+          currentCal,
+          currentRide.id,
+          currentRide.input.temperatureC,
+          feedback
+        );
+        await saveCalibrationState(updatedCal);
+        currentRide = { ...currentRide, calibrationFeedback: feedback };
+        await saveRidePlan(currentRide);
+        const bucket = currentRide.targets.calibrationBucket;
+        calStatus.textContent = `Kalibrasyon güncellendi (${bucket}): fluidMultiplier ${updatedCal.fluidMultiplier.toFixed(2)}× · bölge katsayısı ${updatedCal.buckets[bucket].toFixed(2)}×`;
+      });
+    });
+
+    document.getElementById('copy-md-btn')?.addEventListener('click', async () => {
+      if (!currentRide) return;
+      const md = buildRideSummaryMarkdown(currentRide, currentLogs);
+      try {
+        await navigator.clipboard.writeText(md);
+        actionStatus.textContent = '✓ Markdown Özet Kartı panoya kopyalandı.';
+      } catch {
+        actionStatus.textContent = 'Pano izni yok; özet JSON/CSV olarak indirilebilir.';
+      }
+    });
+
+    document.getElementById('export-json-btn')?.addEventListener('click', async () => {
+      const bundle = await exportAllData();
+      downloadTextFile(
+        `beslenme-yedek-${new Date().toISOString().slice(0, 10)}.json`,
+        buildJsonExport(bundle),
+        'application/json'
+      );
+      actionStatus.textContent = '✓ JSON yedeği indirildi.';
+    });
+
+    document.getElementById('export-csv-btn')?.addEventListener('click', () => {
+      if (!currentRide) return;
+      downloadTextFile(
+        `surus-kayitlari-${currentRide.id}.csv`,
+        buildIntakeLogsCsv(currentLogs),
+        'text/csv;charset=utf-8'
+      );
+      actionStatus.textContent = '✓ CSV kayıtları indirildi.';
+    });
+
+    document.getElementById('import-file')?.addEventListener('change', async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        const logs = parseCsvLogs(text);
+        for (const l of logs) await saveIntakeLog(l);
+        actionStatus.textContent = `✓ CSV'den ${logs.length} kayıt içe aktarıldı.`;
+      } else {
+        const bundle = JSON.parse(text) as AppExportBundle;
+        const counts = await importAllData(bundle);
+        actionStatus.textContent = `✓ JSON içe aktarıldı (${counts.fuelItems} yakıt, ${counts.ridePlans} sürüş, ${counts.intakeLogs} kayıt).`;
+      }
+      await load();
+    });
+
+    void load();
+  </script>
+</BaseLayout>

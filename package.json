@@ -1,0 +1,26 @@
+{
+  "name": "bisiklet-beslenme",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node scripts/build-sw.mjs && astro dev",
+    "build": "node scripts/build-sw.mjs && astro build",
+    "preview": "astro preview",
+    "test": "node --test tests/domain.test.ts src/domain/__tests__/nutritionEngine.test.ts src/domain/__tests__/gpsTracker.test.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@astrojs/preact": "^6.1.7",
+    "astro": "^7.5.5",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

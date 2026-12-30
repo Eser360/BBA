@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { HudApp } from '../components/HudApp.tsx';
+---
+
+<BaseLayout title="Canlı HUD" activeNav="hud" hudMode={true}>
+  <HudApp client:only="preact" />
+</BaseLayout>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Beslenme HUD">
+  <rect width="192" height="192" rx="40" fill="#0b1117"/>
+  <rect x="14" y="14" width="164" height="164" rx="30" fill="#111a24" stroke="#22c55e" stroke-width="4"/>
+  <!-- Water bottle silhouette -->
+  <path d="M76 38h40v14h10l6 18v74c0 10-8 18-18 18H78c-10 0-18-8-18-18V70l6-18h10V38z" fill="#0ea5e9" fill-opacity="0.2" stroke="#38bdf8" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M62 104h68v40c0 9-7 16-16 16H78c-9 0-16-7-16-16v-40z" fill="#38bdf8" fill-opacity="0.75"/>
+  <!-- Bolt / Energy symbol -->
+  <path d="M104 72L82 106h16l-6 26 24-36h-16l4-24z" fill="#facc15" stroke="#0b1117" stroke-width="3" stroke-linejoin="round"/>
+</svg>

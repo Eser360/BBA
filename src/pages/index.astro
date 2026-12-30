@@ -1,0 +1,536 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Sürüş Planlama" activeNav="setup">
+  <div class="container">
+    <section>
+      <h1 class="page-title">Sürüş Planlama</h1>
+      <p class="page-subtitle">
+        50–100+ km uzun sürüşler için sıvı, karbonhidrat ve sodyum planını çevrimdışı hesaplayın.
+      </p>
+    </section>
+
+    <div id="active-ride-alert" class="card hidden" style="border-color: #22c55e; background: #0c2f1b;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <strong>⏱️ Devam eden sürüşünüz var</strong>
+          <div class="muted" id="active-ride-meta" style="font-size:0.85rem;"></div>
+        </div>
+        <a href="/hud/" class="btn btn-primary btn-sm">HUD'a Dön</a>
+      </div>
+    </div>
+
+    <form id="setup-form" class="card">
+      <h2 class="card-title">Rota ve Sürücü Bilgileri</h2>
+
+      <div class="field">
+        <label for="rideTitle">Sürüş Adı</label>
+        <input id="rideTitle" type="text" value="Uzun Yol Sürüşü" placeholder="Örn: Pazar 90 km Gran Fondo" />
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="distanceKm">Mesafe (km)</label>
+          <input id="distanceKm" type="number" min="10" max="400" step="1" value="80" required />
+        </div>
+        <div class="field">
+          <label for="elevationGainM">Tahmini Tırmanış (m)</label>
+          <input id="elevationGainM" type="number" min="0" max="8000" step="50" value="850" required />
+        </div>
+        <div class="field">
+          <label for="avgSpeedKmh">Hedef Ort. Hız (km/s)</label>
+          <input id="avgSpeedKmh" type="number" min="10" max="50" step="0.5" value="26" required />
+        </div>
+        <div class="field">
+          <label for="temperatureC">Ortam Sıcaklığı (°C)</label>
+          <input id="temperatureC" type="number" min="-5" max="48" step="1" value="24" required />
+        </div>
+        <div class="field">
+          <label for="bottleCapacityMl">Toplam Matara Kapasitesi (ml)</label>
+          <input id="bottleCapacityMl" type="number" min="400" max="3000" step="50" value="1300" required />
+        </div>
+        <div class="field">
+          <label for="riderWeightKg">Sürücü Ağırlığı (kg)</label>
+          <input id="riderWeightKg" type="number" min="40" max="140" step="1" value="75" required />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="sweatLevel">Terleme Seviyesi</label>
+          <select id="sweatLevel">
+            <option value="low">Az</option>
+            <option value="moderate" selected>Orta</option>
+            <option value="high">Çok</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="selectedLiquidId">Ana Sıvı / Matara Tarifi</label>
+          <select id="selectedLiquidId"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="gpxFile">Opsiyonel GPX Yükle (tırmanış öncesi düzlüğe beslenme kaydırma)</label>
+        <input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,text/xml" />
+        <small id="gpx-status" class="muted">GPX seçilmezse tırmanış faktörü toplam irtifa kazanımından hesaplanır.</small>
+      </div>
+
+      <details class="card" style="background: var(--bg); padding: 12px;">
+        <summary style="cursor: pointer; font-weight: 700; font-size: 0.95rem;">
+          ⚖️ Ter Hızı Kalibrasyonu (Tartı Testi)
+        </summary>
+        <p class="muted" style="margin: 8px 0 0; font-size: 0.84rem;">
+          Sürüş öncesi/sonrası çıplak veya kuru ağırlık farkı ve içilen sıvı ile ter hızınızı kalibre edin.
+        </p>
+        <div class="grid-2" style="margin-top: 10px;">
+          <div class="field">
+            <label for="calPreWeightKg">Sürüş Öncesi Ağırlık (kg)</label>
+            <input id="calPreWeightKg" type="number" step="0.1" min="40" max="150" placeholder="Örn: 75.0" />
+          </div>
+          <div class="field">
+            <label for="calPostWeightKg">Sürüş Sonrası Ağırlık (kg)</label>
+            <input id="calPostWeightKg" type="number" step="0.1" min="40" max="150" placeholder="Örn: 73.9" />
+          </div>
+          <div class="field">
+            <label for="calFluidConsumedMl">İçilen Sıvı (ml)</label>
+            <input id="calFluidConsumedMl" type="number" step="50" min="0" value="650" />
+          </div>
+          <div class="field">
+            <label for="calDurationMinutes">Test Süresi (dk)</label>
+            <input id="calDurationMinutes" type="number" step="5" min="10" value="60" />
+          </div>
+        </div>
+        <div class="field" style="margin-top: 8px;">
+          <label for="calUrineOutputMl">İdrar Çıkışı (ml — opsiyonel)</label>
+          <input id="calUrineOutputMl" type="number" step="50" min="0" value="0" />
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+          <button id="run-sweat-cal-btn" type="button" class="btn btn-sm btn-liquid">
+            Hesapla ve Kaydet
+          </button>
+          <span id="sweat-cal-result" class="muted" style="font-size: 0.84rem;"></span>
+        </div>
+      </details>
+    </form>
+
+    <section class="card packing-card" aria-live="polite">
+      <h2 class="card-title">
+        <span>🎒 Sürüş Öncesi Hızlı Paketleme</span>
+        <span id="calibration-badge" class="badge">Katsayı: 1.00×</span>
+      </h2>
+
+      <div class="grid-3">
+        <div class="metric-box">
+          <span class="metric-label">Toplam Sıvı</span>
+          <span class="metric-value" id="pkg-fluid">—</span>
+          <span class="metric-sub" id="pkg-fluid-rate">—</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Karbonhidrat</span>
+          <span class="metric-value" id="pkg-cho">—</span>
+          <span class="metric-sub" id="pkg-cho-rate">—</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Sodyum</span>
+          <span class="metric-value" id="pkg-sodium">—</span>
+          <span class="metric-sub" id="pkg-sodium-rate">—</span>
+        </div>
+      </div>
+
+      <div class="metric-box" style="gap:6px;">
+        <span class="metric-label">Matara Dolum & Cep Kontrolü</span>
+        <div id="pkg-refill-text" style="font-weight:700; font-size:0.95rem;">—</div>
+        <div id="pkg-solids-text" class="muted" style="font-size:0.86rem;">—</div>
+        <div id="pkg-sodium-gap-note" class="badge badge-climb hidden" style="align-self:flex-start; white-space:normal;"></div>
+      </div>
+
+      <div class="metric-box" style="gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="metric-label">Seçili Sürüş Envanteri</span>
+          <a href="/inventory/" style="font-size:0.78rem; font-weight:700; color:var(--accent-liquid);">+ Envanterden Ekle</a>
+        </div>
+        <div id="pkg-pack-list" class="muted" style="font-size:0.86rem; display:flex; flex-direction:column; gap:6px;"></div>
+        <div id="pkg-pack-totals" style="font-size:0.82rem; font-weight:700; color:var(--accent-green);"></div>
+      </div>
+
+      <button id="start-ride-btn" type="button" class="btn btn-primary" style="min-height:56px; font-size:1.05rem;">
+        🚀 Sürüşü Başlat (HUD Ekranı)
+      </button>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Önizleme: İlk Tüketim Zaman Çizelgesi</h2>
+      <div id="schedule-preview" class="muted" style="font-size:0.88rem; display:flex; flex-direction:column; gap:6px;"></div>
+    </section>
+  </div>
+
+  <script>
+    import {
+      isLiquidCategory,
+      type ClimbSegment,
+      type FuelItem,
+      type RidePlan,
+      type RidePlanInput,
+      type SweatLevel,
+    } from '../domain/types.ts';
+    import {
+      calculateRideTargets,
+      calibrateSweatRate,
+      parseGpxClimbs,
+    } from '../domain/nutritionEngine.ts';
+    import { buildSchedule } from '../domain/scheduleBuilder.ts';
+    import {
+      getActiveRidePlan,
+      getAllFuelItems,
+      getCachedFuelItemsSync,
+      getCalibrationState,
+      saveCalibrationState,
+      saveRidePlan,
+    } from '../services/storage/db.ts';
+    import { DEFAULT_FUEL_CATALOG } from '../data/fuelCatalog.ts';
+    import {
+      getRidePackEntries,
+      removeRidePackItem,
+    } from '../services/storage/ridePack.ts';
+    import { unlockAudio } from '../services/notifications/audioCue.ts';
+
+    const SETUP_DRAFT_KEY = 'setupFormDraftV1';
+
+    let fuelItems: FuelItem[] = getCachedFuelItemsSync() ?? [...DEFAULT_FUEL_CATALOG];
+    let calibration: Awaited<ReturnType<typeof getCalibrationState>> | undefined;
+    let parsedClimbs: ClimbSegment[] = [];
+
+    const els = {
+      title: document.getElementById('rideTitle') as HTMLInputElement,
+      distanceKm: document.getElementById('distanceKm') as HTMLInputElement,
+      elevationGainM: document.getElementById('elevationGainM') as HTMLInputElement,
+      avgSpeedKmh: document.getElementById('avgSpeedKmh') as HTMLInputElement,
+      temperatureC: document.getElementById('temperatureC') as HTMLInputElement,
+      bottleCapacityMl: document.getElementById('bottleCapacityMl') as HTMLInputElement,
+      riderWeightKg: document.getElementById('riderWeightKg') as HTMLInputElement,
+      sweatLevel: document.getElementById('sweatLevel') as HTMLSelectElement,
+      liquidSelect: document.getElementById('selectedLiquidId') as HTMLSelectElement,
+      gpxFile: document.getElementById('gpxFile') as HTMLInputElement,
+      gpxStatus: document.getElementById('gpx-status') as HTMLElement,
+      pkgFluid: document.getElementById('pkg-fluid') as HTMLElement,
+      pkgFluidRate: document.getElementById('pkg-fluid-rate') as HTMLElement,
+      pkgCho: document.getElementById('pkg-cho') as HTMLElement,
+      pkgChoRate: document.getElementById('pkg-cho-rate') as HTMLElement,
+      pkgSodium: document.getElementById('pkg-sodium') as HTMLElement,
+      pkgSodiumRate: document.getElementById('pkg-sodium-rate') as HTMLElement,
+      pkgRefillText: document.getElementById('pkg-refill-text') as HTMLElement,
+      pkgSolidsText: document.getElementById('pkg-solids-text') as HTMLElement,
+      pkgSodiumGapNote: document.getElementById('pkg-sodium-gap-note') as HTMLElement,
+      pkgPackList: document.getElementById('pkg-pack-list') as HTMLElement,
+      pkgPackTotals: document.getElementById('pkg-pack-totals') as HTMLElement,
+      calResult: document.getElementById('sweat-cal-result') as HTMLElement,
+      calBtn: document.getElementById('run-sweat-cal-btn') as HTMLButtonElement,
+      calibrationBadge: document.getElementById('calibration-badge') as HTMLElement,
+      schedulePreview: document.getElementById('schedule-preview') as HTMLElement,
+      startBtn: document.getElementById('start-ride-btn') as HTMLButtonElement,
+      activeAlert: document.getElementById('active-ride-alert') as HTMLElement,
+      activeMeta: document.getElementById('active-ride-meta') as HTMLElement,
+    };
+
+    function readInput(): RidePlanInput {
+      const packEntries = getRidePackEntries();
+      const packedSolidIds = packEntries
+        .map((e) => fuelItems.find((f) => f.id === e.itemId))
+        .filter((f): f is FuelItem => Boolean(f) && !isLiquidCategory(f!.category))
+        .map((f) => f.id);
+
+      const solidIds =
+        packedSolidIds.length > 0
+          ? packedSolidIds
+          : fuelItems
+              .filter((f) => !isLiquidCategory(f.category))
+              .slice(0, 4)
+              .map((f) => f.id);
+
+      return {
+        title: els.title.value.trim() || 'Uzun Yol Sürüşü',
+        distanceKm: Number(els.distanceKm.value) || 80,
+        elevationGainM: Number(els.elevationGainM.value) || 0,
+        avgSpeedKmh: Number(els.avgSpeedKmh.value) || 26,
+        temperatureC: Number(els.temperatureC.value) || 22,
+        bottleCapacityMl: Number(els.bottleCapacityMl.value) || 1300,
+        riderWeightKg: Number(els.riderWeightKg.value) || 75,
+        sweatLevel: (els.sweatLevel.value as SweatLevel) || 'moderate',
+        climbs: parsedClimbs,
+        selectedLiquidId: els.liquidSelect.value,
+        selectedSolidIds: solidIds,
+        ridePack: packEntries.map((e) => ({ itemId: e.itemId, quantity: e.quantity })),
+      };
+    }
+
+    function renderRidePackInCard() {
+      const entries = getRidePackEntries();
+      if (entries.length === 0) {
+        els.pkgPackList.innerHTML = `<span>Henüz envanter eklenmedi. Envanter sekmesinden hazır yiyecek/içecek veya doğal gıda ekleyebilirsiniz.</span>`;
+        els.pkgPackTotals.textContent = '';
+        return;
+      }
+
+      let totalKcal = 0;
+      let totalCho = 0;
+      let totalNa = 0;
+
+      els.pkgPackList.innerHTML = entries
+        .map((entry) => {
+          const item = fuelItems.find((f) => f.id === entry.itemId);
+          if (!item) return '';
+          const kcal = (item.calories ?? item.choGrams * 4) * entry.quantity;
+          const cho = item.choGrams * entry.quantity;
+          const na = item.sodiumMg * entry.quantity;
+          totalKcal += kcal;
+          totalCho += cho;
+          totalNa += na;
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid var(--border); padding-bottom:4px;">
+              <span><strong style="color:var(--text);">${entry.quantity}× ${item.name}</strong> <span class="muted">(${Math.round(kcal)} kcal · ${Math.round(cho)}g CHO · ${Math.round(na)}mg Na)</span></span>
+              <button type="button" class="btn btn-sm btn-danger" data-pack-remove="${item.id}" style="min-height:26px; padding:2px 8px; font-size:0.75rem;">×</button>
+            </div>
+          `;
+        })
+        .join('');
+
+      els.pkgPackTotals.textContent = `Paketlenmiş toplam: ${Math.round(totalKcal)} kcal · ${Math.round(totalCho)} g CHO · ${Math.round(totalNa)} mg Na`;
+
+      els.pkgPackList.querySelectorAll<HTMLButtonElement>('[data-pack-remove]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-pack-remove')!;
+          removeRidePackItem(id);
+          renderPlanPreview();
+        });
+      });
+    }
+
+    function renderPlanPreview() {
+      const input = readInput();
+      const selectedLiquid = fuelItems.find((f) => f.id === input.selectedLiquidId);
+      const targets = calculateRideTargets(input, calibration, selectedLiquid);
+      const schedule = buildSchedule(input, targets, fuelItems);
+
+      els.pkgFluid.textContent = `${targets.totalFluidMl} ml`;
+      els.pkgFluidRate.textContent = `${targets.fluidMlPerHour} ml/sa`;
+      els.pkgCho.textContent = `${targets.totalChoGrams} g`;
+      els.pkgChoRate.textContent = `${targets.choGramsPerHour} g/sa`;
+      els.pkgSodium.textContent = `${targets.totalSodiumMg} mg`;
+      els.pkgSodiumRate.textContent = `${targets.sodiumMgPerHour} mg/sa`;
+      els.calibrationBadge.textContent = `Katsayı: ${targets.hydrationCoefficient.toFixed(2)}× (${targets.calibrationBucket})`;
+
+      if (targets.bottleRefillKms.length > 0) {
+        els.pkgRefillText.textContent = `Matara dolum noktası: ~${targets.bottleRefillKms.join(' km, ')} km`;
+      } else {
+        els.pkgRefillText.textContent = `Ek matara dolumu gerekmiyor (${input.bottleCapacityMl} ml yeterli).`;
+      }
+
+      els.pkgSolidsText.textContent = `Önerilen: ${targets.packingSummary.recommendedDrinkServings} matara sıvı + ~${targets.packingSummary.estimatedSolidServings} porsiyon katı/jel yakıt · Süre: ~${targets.durationMinutes} dk · Üst içim tavanı: ${targets.recommendedIntakeCapMlPerHour} ml/sa`;
+
+      if (targets.packingSummary.electrolyteNote) {
+        els.pkgSodiumGapNote.textContent = `🧂 ${targets.packingSummary.electrolyteNote}`;
+        els.pkgSodiumGapNote.classList.remove('hidden');
+      } else {
+        els.pkgSodiumGapNote.classList.add('hidden');
+      }
+
+      renderRidePackInCard();
+
+      const topEvents = schedule.slice(0, 6);
+      els.schedulePreview.innerHTML = topEvents
+        .map(
+          (e) =>
+            `<div style="display:flex; justify-content:space-between; gap:8px; border-bottom:1px solid var(--border); padding-bottom:5px;">
+              <span><strong>${e.minuteOffset}. dk</strong> (~${e.distanceKm} km) · ${e.label}${e.shiftedForClimb ? ' <span class="badge badge-climb">Eğim Öncesi</span>' : ''}</span>
+              <span class="muted">${e.fluidMl ? e.fluidMl + ' ml' : e.choGrams + ' g CHO'}</span>
+            </div>`
+        )
+        .join('');
+    }
+
+    function saveSetupDraft() {
+      try {
+        const draft = {
+          title: els.title.value,
+          distanceKm: els.distanceKm.value,
+          elevationGainM: els.elevationGainM.value,
+          avgSpeedKmh: els.avgSpeedKmh.value,
+          temperatureC: els.temperatureC.value,
+          bottleCapacityMl: els.bottleCapacityMl.value,
+          riderWeightKg: els.riderWeightKg.value,
+          sweatLevel: els.sweatLevel.value,
+          selectedLiquidId: els.liquidSelect.value,
+          climbs: parsedClimbs,
+        };
+        localStorage.setItem(SETUP_DRAFT_KEY, JSON.stringify(draft));
+      } catch {
+        // private mode
+      }
+    }
+
+    function loadSetupDraft(): { selectedLiquidId?: string } {
+      try {
+        const raw = localStorage.getItem(SETUP_DRAFT_KEY);
+        if (!raw) return {};
+        const d = JSON.parse(raw) as Record<string, unknown>;
+        if (typeof d.title === 'string') els.title.value = d.title;
+        if (typeof d.distanceKm === 'string') els.distanceKm.value = d.distanceKm;
+        if (typeof d.elevationGainM === 'string') els.elevationGainM.value = d.elevationGainM;
+        if (typeof d.avgSpeedKmh === 'string') els.avgSpeedKmh.value = d.avgSpeedKmh;
+        if (typeof d.temperatureC === 'string') els.temperatureC.value = d.temperatureC;
+        if (typeof d.bottleCapacityMl === 'string') els.bottleCapacityMl.value = d.bottleCapacityMl;
+        if (typeof d.riderWeightKg === 'string') els.riderWeightKg.value = d.riderWeightKg;
+        if (typeof d.sweatLevel === 'string') els.sweatLevel.value = d.sweatLevel;
+        if (Array.isArray(d.climbs)) parsedClimbs = d.climbs as ClimbSegment[];
+        return {
+          selectedLiquidId:
+            typeof d.selectedLiquidId === 'string' ? d.selectedLiquidId : undefined,
+        };
+      } catch {
+        return {};
+      }
+    }
+
+    function populateLiquidSelect(preferredId?: string) {
+      const liquids = fuelItems
+        .filter((f) => isLiquidCategory(f.category))
+        .sort((a, b) => {
+          if (a.id === 'fuel-plain-water') return -1;
+          if (b.id === 'fuel-plain-water') return 1;
+          return 0;
+        });
+
+      const targetId =
+        preferredId && liquids.some((l) => l.id === preferredId)
+          ? preferredId
+          : liquids.some((l) => l.id === 'fuel-plain-water')
+            ? 'fuel-plain-water'
+            : liquids[0]?.id;
+
+      els.liquidSelect.innerHTML = liquids
+        .map(
+          (l) =>
+            `<option value="${l.id}" ${l.id === targetId ? 'selected' : ''}>${l.name} (${l.volumeMl ?? 650} ml · ${l.choGrams}g CHO · ${l.sodiumMg}mg Na)</option>`
+        )
+        .join('');
+    }
+
+    async function init() {
+      const draft = loadSetupDraft();
+      populateLiquidSelect(draft.selectedLiquidId);
+      renderPlanPreview();
+
+      [fuelItems, calibration] = await Promise.all([
+        getAllFuelItems(),
+        getCalibrationState(),
+      ]);
+
+      populateLiquidSelect(draft.selectedLiquidId || els.liquidSelect.value);
+
+      const active = await getActiveRidePlan();
+      if (active) {
+        els.activeAlert.classList.remove('hidden');
+        els.activeMeta.textContent = `${active.input.title} · ${active.input.distanceKm} km`;
+      }
+
+      renderPlanPreview();
+    }
+
+    els.gpxFile.addEventListener('change', async () => {
+      const file = els.gpxFile.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const result = parseGpxClimbs(text);
+      parsedClimbs = result.climbs;
+      if (result.totalDistanceKm > 0) {
+        els.distanceKm.value = String(Math.round(result.totalDistanceKm));
+        els.elevationGainM.value = String(result.totalElevationGainM);
+        els.gpxStatus.textContent = `GPX yüklendi: ${result.totalDistanceKm} km, +${result.totalElevationGainM} m, ${result.climbs.length} tırmanış segmenti tespit edildi.`;
+      } else {
+        els.gpxStatus.textContent = 'GPX içinde geçerli iz noktası bulunamadı.';
+      }
+      renderPlanPreview();
+      saveSetupDraft();
+    });
+
+    const handleFormChange = () => {
+      renderPlanPreview();
+      saveSetupDraft();
+    };
+    document.getElementById('setup-form')?.addEventListener('input', handleFormChange);
+    document.getElementById('setup-form')?.addEventListener('change', handleFormChange);
+
+    els.calBtn.addEventListener('click', async () => {
+      const pre = Number((document.getElementById('calPreWeightKg') as HTMLInputElement).value);
+      const post = Number((document.getElementById('calPostWeightKg') as HTMLInputElement).value);
+      const fluid = Number((document.getElementById('calFluidConsumedMl') as HTMLInputElement).value) || 0;
+      const dur = Number((document.getElementById('calDurationMinutes') as HTMLInputElement).value);
+      const urine = Number((document.getElementById('calUrineOutputMl') as HTMLInputElement).value) || 0;
+
+      try {
+        const res = calibrateSweatRate({
+          preWeightKg: pre,
+          postWeightKg: post,
+          fluidConsumedMl: fluid,
+          durationMinutes: dur,
+          urineOutputMl: urine,
+          currentMultiplier: calibration?.fluidMultiplier ?? 1.0,
+        });
+
+        const updatedCal = {
+          ...(calibration ?? {
+            fluidMultiplier: 1.0,
+            buckets: { cool: 1.0, mild: 1.0, warm: 1.0, hot: 1.0 },
+            history: [],
+          }),
+          fluidMultiplier: res.suggestedMultiplier,
+          sweatRateMlPerHour: res.sweatRateMlPerHour,
+          sodiumLevel: (els.sweatLevel.value as SweatLevel) || 'moderate',
+          lastCalibratedAt: Date.now(),
+        };
+        await saveCalibrationState(updatedCal);
+        calibration = updatedCal;
+
+        els.calResult.textContent = `Ter hızı: ${res.sweatRateMlPerHour} ml/sa · Kütle kaybı: %${res.bodyMassLossPct.toFixed(1)} · Üst tavan: ${res.recommendedIntakeCapMlPerHour} ml/sa · Çarpan: ${res.suggestedMultiplier.toFixed(2)}×${res.warningMessage ? ' · ⚠️ ' + res.warningMessage : ''}`;
+        renderPlanPreview();
+      } catch (err) {
+        els.calResult.textContent = err instanceof Error ? err.message : 'Geçersiz tartı testi verisi.';
+      }
+    });
+
+    els.startBtn.addEventListener('click', async () => {
+      await unlockAudio();
+      const input = readInput();
+      const selectedLiquid = fuelItems.find((f) => f.id === input.selectedLiquidId);
+      const targets = calculateRideTargets(input, calibration, selectedLiquid);
+      const schedule = buildSchedule(input, targets, fuelItems);
+      const now = Date.now();
+
+      const plan: RidePlan = {
+        id: `ride-${now}`,
+        createdAt: now,
+        updatedAt: now,
+        startedAt: now,
+        status: 'active',
+        input,
+        targets,
+        schedule,
+        currentBottleRemainingMl: input.bottleCapacityMl,
+        // İlk uyarı daima 20. dakikada "erken yudum"
+        nextDueAt: now + 20 * 60 * 1000,
+        activeEventIndex: 0,
+        snoozedMinutesTotal: 0,
+        missedCount: 0,
+        calibrationApplied: targets.hydrationCoefficient,
+        trackingMode: 'hybrid',
+      };
+
+      await saveRidePlan(plan);
+      window.location.href = '/hud/';
+    });
+
+    void init();
+  </script>
+</BaseLayout>
